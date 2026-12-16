@@ -89,8 +89,7 @@ resource "google_sql_database_instance" "postgres_instance" {
   deletion_protection = var.delete_protection
 
   settings {
-    tier              = "db-f1-micro"
-    availability_type = var.db_availability_type
+    tier = "db-f1-micro"
 
     ip_configuration {
       ipv4_enabled    = false

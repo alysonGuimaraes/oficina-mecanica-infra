@@ -15,17 +15,6 @@ variable "db_password" {
   sensitive   = true
 }
 
-variable "db_availability_type" {
-  description = "Cloud SQL availability: ZONAL for study environments (default), REGIONAL for high availability (doubles the instance cost)"
-  type        = string
-  default     = "ZONAL"
-
-  validation {
-    condition     = contains(["ZONAL", "REGIONAL"], var.db_availability_type)
-    error_message = "db_availability_type must be ZONAL or REGIONAL."
-  }
-}
-
 variable "delete_protection" {
   description = "Activate the delete protection or not"
   type        = bool
