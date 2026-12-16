@@ -95,6 +95,12 @@ resource "google_sql_database_instance" "postgres_instance" {
       ipv4_enabled    = false
       private_network = google_compute_network.main_vpc.id
     }
+
+    # Point-in-time recovery requires backups enabled.
+    backup_configuration {
+      enabled                        = true
+      point_in_time_recovery_enabled = true
+    }
   }
 
   depends_on = [google_service_networking_connection.private_vpc_connection]
@@ -140,7 +146,7 @@ resource "google_container_node_pool" "primary_nodes" {
   node_count = 1
 
   autoscaling {
-    total_max_node_count = 2
+    total_max_node_count = 3
   }
 
   node_config {
