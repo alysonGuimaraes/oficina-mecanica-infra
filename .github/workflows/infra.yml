@@ -60,6 +60,21 @@ jobs:
           terraform plan -input=false -out=tfplan
           terraform apply -input=false -auto-approve tfplan
 
+      # The Gateway creates a load balancer that blocks the removal of the VPC.
+      # Remove it from the cluster before Terraform destroys the network.
+      - name: Remove shared Gateway
+        if: ${{ github.event.inputs.action == 'destroy' }}
+        env:
+          REGION: ${{ vars.GCP_REGION }}
+          CLUSTER: autogarage-k8s-cluster
+        run: |
+          if gcloud container clusters describe "$CLUSTER" --location "$REGION" >/dev/null 2>&1; then
+            gcloud container clusters get-credentials "$CLUSTER" --location "$REGION"
+            kubectl delete -f k8s/shared/ --ignore-not-found --wait=true --timeout=10m
+          else
+            echo "Cluster $CLUSTER does not exist; nothing to remove from it."
+          fi
+
       - name: Terraform Destroy
         if: ${{ github.event.inputs.action == 'destroy' }}
         run: terraform destroy -input=false -auto-approve
@@ -90,4 +105,7 @@ jobs:
 
       - name: Wait for nodes to be ready
         run: kubectl wait --for=condition=Ready nodes --all --timeout=5m
+
+      - name: Apply shared Gateway
+        run: kubectl apply -f k8s/shared/
 

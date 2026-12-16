@@ -1,0 +1,31 @@
+# Shared entry point of the platform. Applied by the infra workflow (configure-cluster job)
+# after the cluster is ready. The IP, the certificate and the Cloud Armor policy are created
+# by Terraform in gateway.tf, and referenced here by name.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: autogarage-gateway
+  namespace: gateway
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  addresses:
+    - type: NamedAddress
+      value: autogarage-gateway-ip
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        options:
+          # Pre-shared Google-managed certificate created by Terraform (autogarage-cert).
+          # The annotation on the Gateway itself is rejected by the controller (RFC-002).
+          networking.gke.io/pre-shared-certs: autogarage-cert
