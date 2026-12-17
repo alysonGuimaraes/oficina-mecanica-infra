@@ -62,18 +62,31 @@ jobs:
 
       # The Gateway creates a load balancer that blocks the removal of the VPC.
       # Remove it from the cluster before Terraform destroys the network.
-      - name: Remove shared Gateway
+      - name: Check cluster exists
         if: ${{ github.event.inputs.action == 'destroy' }}
+        id: cluster
         env:
           REGION: ${{ vars.GCP_REGION }}
           CLUSTER: autogarage-k8s-cluster
         run: |
           if gcloud container clusters describe "$CLUSTER" --location "$REGION" >/dev/null 2>&1; then
-            gcloud container clusters get-credentials "$CLUSTER" --location "$REGION"
-            kubectl delete -f k8s/shared/ --ignore-not-found --wait=true --timeout=10m
+            echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "Cluster $CLUSTER does not exist; nothing to remove from it."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # This action installs gke-gcloud-auth-plugin, which kubectl needs on the runner.
+      - name: Get GKE credentials
+        if: ${{ github.event.inputs.action == 'destroy' && steps.cluster.outputs.exists == 'true' }}
+        uses: google-github-actions/get-gke-credentials@3da1e46a907576cefaa90c484278bb5b259dd395
+        with:
+          cluster_name: autogarage-k8s-cluster
+          location: ${{ vars.GCP_REGION }}
+
+      - name: Remove shared Gateway
+        if: ${{ github.event.inputs.action == 'destroy' && steps.cluster.outputs.exists == 'true' }}
+        run: kubectl delete -f k8s/shared/ --ignore-not-found --wait=true --timeout=10m
 
       - name: Terraform Destroy
         if: ${{ github.event.inputs.action == 'destroy' }}
