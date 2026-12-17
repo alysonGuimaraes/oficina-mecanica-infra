@@ -137,6 +137,11 @@ resource "google_container_cluster" "primary_cluster" {
   workload_identity_config {
     workload_pool = "${var.project_id}.svc.id.goog"
   }
+
+  # Enables the CRDs (Gateway, HTTPRoute, GCPBackendPolicy) used by the shared Gateway.
+  gateway_api_config {
+    channel = "CHANNEL_STANDARD"
+  }
 }
 
 resource "google_container_node_pool" "primary_nodes" {
