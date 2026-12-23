@@ -168,3 +168,57 @@ resource "google_container_node_pool" "primary_nodes" {
   }
 }
 
+# ==========================================
+# 9. JWT SIGNING KEYS
+# ==========================================
+# One HS256 key per token kind. Terraform generates them and stores them only in
+# Secret Manager. The release pipeline and the serverless functions read the
+# latest version, so nobody copies the value by hand.
+resource "random_password" "jwt_employee" {
+  length  = 64
+  special = false
+}
+
+resource "random_password" "jwt_customer" {
+  length  = 64
+  special = false
+}
+
+resource "google_secret_manager_secret" "jwt_employee_key" {
+  secret_id = "autogarage-jwt-employee-key"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "jwt_employee_key" {
+  secret      = google_secret_manager_secret.jwt_employee_key.id
+  secret_data = random_password.jwt_employee.result
+}
+
+resource "google_secret_manager_secret" "jwt_customer_key" {
+  secret_id = "autogarage-jwt-customer-key"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "jwt_customer_key" {
+  secret      = google_secret_manager_secret.jwt_customer_key.id
+  secret_data = random_password.jwt_customer.result
+}
+
+# The pipeline reads the keys to configure the API at release time.
+resource "google_secret_manager_secret_iam_member" "jwt_employee_pipeline" {
+  secret_id = google_secret_manager_secret.jwt_employee_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${var.pipeline_service_account}"
+}
+
+resource "google_secret_manager_secret_iam_member" "jwt_customer_pipeline" {
+  secret_id = google_secret_manager_secret.jwt_customer_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${var.pipeline_service_account}"
+}
