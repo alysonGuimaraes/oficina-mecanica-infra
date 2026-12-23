@@ -20,3 +20,8 @@ variable "delete_protection" {
   type        = bool
   default     = false
 }
+
+variable "pipeline_service_account" {
+  description = "Email of the pipeline service account (GCP_SERVICE_ACCOUNT). It reads the JWT keys from Secret Manager at release time."
+  type        = string
+}
