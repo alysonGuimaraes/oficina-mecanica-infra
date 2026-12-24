@@ -222,3 +222,35 @@ resource "google_secret_manager_secret_iam_member" "jwt_customer_pipeline" {
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${var.pipeline_service_account}"
 }
+
+# ==========================================
+# 10. PASSWORD PEPPER
+# ==========================================
+# Pepper added to every password before hashing (SHA-512). The API verifies logins with it, the
+# database seed hashes the bootstrap admin with it, and auth_employee verifies employee logins.
+# It must never change once employees exist: a different pepper invalidates every stored hash.
+# Terraform generates it and stores it only in Secret Manager.
+resource "random_password" "password_pepper" {
+  length  = 64
+  special = false
+}
+
+resource "google_secret_manager_secret" "password_pepper" {
+  secret_id = "autogarage-password-pepper"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "password_pepper" {
+  secret      = google_secret_manager_secret.password_pepper.id
+  secret_data = random_password.password_pepper.result
+}
+
+# The pipeline reads the pepper at release time (API) and when seeding the database (db repository).
+resource "google_secret_manager_secret_iam_member" "password_pepper_pipeline" {
+  secret_id = google_secret_manager_secret.password_pepper.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${var.pipeline_service_account}"
+}
