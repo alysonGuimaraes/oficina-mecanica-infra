@@ -288,7 +288,7 @@ resource "google_vpc_access_connector" "functions" {
   name          = "autogarage-connector"
   region        = var.region
   network       = google_compute_network.main_vpc.name
-  ip_cidr_range = "172.16.0.0/28"
+  ip_cidr_range = "192.168.0.0/28"
   min_instances = 2
   max_instances = 3
 
