@@ -254,3 +254,74 @@ resource "google_secret_manager_secret_iam_member" "password_pepper_pipeline" {
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${var.pipeline_service_account}"
 }
+
+# ==========================================
+# 11. AUTHENTICATION FUNCTIONS: NETWORK AND IDENTITIES
+# ==========================================
+# Each function runs with its own service account, which can read only the secrets it needs.
+# The functions are deployed by oficina-mecanica-serverless (deploy-functions.yml).
+resource "google_project_service" "functions_apis" {
+  for_each = toset([
+    "cloudfunctions.googleapis.com",
+    "run.googleapis.com",
+    "cloudbuild.googleapis.com",
+    "artifactregistry.googleapis.com",
+    "vpcaccess.googleapis.com",
+  ])
+
+  service            = each.value
+  disable_on_destroy = false
+}
+
+resource "google_service_account" "auth_customer" {
+  account_id   = "auth-customer"
+  display_name = "Customer authentication function"
+}
+
+resource "google_service_account" "auth_employee" {
+  account_id   = "auth-employee"
+  display_name = "Employee authentication function"
+}
+
+# The function reaches the private IP of Cloud SQL through this connector (egress: private-ranges-only).
+resource "google_vpc_access_connector" "functions" {
+  name          = "autogarage-connector"
+  region        = var.region
+  network       = google_compute_network.main_vpc.name
+  ip_cidr_range = "172.16.0.0/28"
+  min_instances = 2
+  max_instances = 3
+
+  depends_on = [google_project_service.functions_apis]
+}
+
+resource "google_secret_manager_secret_iam_member" "customer_function_jwt" {
+  secret_id = google_secret_manager_secret.jwt_customer_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.auth_customer.email}"
+}
+
+resource "google_secret_manager_secret_iam_member" "employee_function_jwt" {
+  secret_id = google_secret_manager_secret.jwt_employee_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.auth_employee.email}"
+}
+
+resource "google_secret_manager_secret_iam_member" "employee_function_pepper" {
+  secret_id = google_secret_manager_secret.password_pepper.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.auth_employee.email}"
+}
+
+# The pipeline deploys the functions as these service accounts.
+resource "google_service_account_iam_member" "pipeline_acts_as_customer_function" {
+  service_account_id = google_service_account.auth_customer.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${var.pipeline_service_account}"
+}
+
+resource "google_service_account_iam_member" "pipeline_acts_as_employee_function" {
+  service_account_id = google_service_account.auth_employee.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${var.pipeline_service_account}"
+}
