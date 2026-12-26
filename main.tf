@@ -325,3 +325,22 @@ resource "google_service_account_iam_member" "pipeline_acts_as_employee_function
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${var.pipeline_service_account}"
 }
+
+# The authentication functions are public by design (study project). Each one still validates its own
+# input and only issues tokens for valid credentials. The functions are deployed by the serverless workflow;
+# if this stack is applied before the first deploy, these bindings fail until the services exist.
+resource "google_cloud_run_service_iam_member" "auth_customer_public" {
+  project  = var.project_id
+  location = var.region
+  service  = "auth-customer"
+  role     = "roles/run.invoker"
+  member   = "allUsers"
+}
+
+resource "google_cloud_run_service_iam_member" "auth_employee_public" {
+  project  = var.project_id
+  location = var.region
+  service  = "auth-employee"
+  role     = "roles/run.invoker"
+  member   = "allUsers"
+}
