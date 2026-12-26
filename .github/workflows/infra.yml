@@ -63,6 +63,7 @@ jobs:
 
       # The Gateway creates a load balancer that blocks the removal of the VPC.
       # Remove it from the cluster before Terraform destroys the network.
+      # Only a RUNNING cluster has an endpoint; a cluster that failed to create has no credentials to fetch.
       - name: Check cluster exists
         if: ${{ github.event.inputs.action == 'destroy' }}
         id: cluster
@@ -70,10 +71,11 @@ jobs:
           REGION: ${{ vars.GCP_REGION }}
           CLUSTER: autogarage-k8s-cluster
         run: |
-          if gcloud container clusters describe "$CLUSTER" --location "$REGION" >/dev/null 2>&1; then
+          STATUS=$(gcloud container clusters describe "$CLUSTER" --location "$REGION" --format='value(status)' 2>/dev/null || true)
+          if [ "$STATUS" = "RUNNING" ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Cluster $CLUSTER does not exist; nothing to remove from it."
+            echo "Cluster $CLUSTER is not RUNNING (status: ${STATUS:-missing}); nothing to remove from it."
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
